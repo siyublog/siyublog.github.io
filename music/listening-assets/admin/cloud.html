@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17191e">
+<title>Last.fm Scrobble Manager</title>
+<meta name="description" content="整理 Last.fm 播放明细，查看任意时段的艺术家、专辑和曲目排行，补充时长并估算收听分钟数。">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="preview-admin.css?v=record-status-v2">
+<script src="../core.js" defer></script>
+
+<script src="period-core.js" defer></script>
+<script src="lastfm-core.js" defer></script>
+<script src="app.js?v=return-fix" defer></script>
+<script src="periods.js" defer></script>
+<script src="reviews.js" defer></script>
+<script src="local-folder.js" defer></script>
+<script src="project-files.js" defer></script>
+<script src="lastfm-ui.js" defer></script>
+<script src="../public-config.js" defer></script>
+<script src="backend.js" defer></script>
+<script src="../public-data.js" defer></script>
+<script src="../preview-sync.js" defer></script>
+<script src="cloud-admin.js?v=manager-exit" defer></script>
+</head>
+<body class="preview-manager">
+<section id="cloud-access" style="padding:1rem">
+  <form id="cloud-login">
+    <div class="cloud-login-heading"><h2>管理员登录</h2><a class="preview-admin-return" data-stats-return href="../../stats/" target="_parent">返回</a></div>
+    <input id="cloud-key" type="hidden">
+    <label>邮箱<input id="cloud-email" type="email" required autocomplete="username"></label>
+    <label>密码<input id="cloud-password" type="password" required autocomplete="current-password"></label>
+    <button type="submit" class="button">登录并读取档案</button>
+  </form>
+  <div class="cloud-toolbar">
+  <div id="cloud-actions" hidden>
+    <button id="cloud-update" class="button secondary" disabled title="Last.fm 更新功能待接入">更新</button>
+    <button id="cloud-save" class="button secondary" disabled>保存</button>
+    <button id="cloud-publish" class="button secondary" disabled>发布</button>
+    <button id="cloud-export" class="button secondary">导出</button>
+    <button id="cloud-signout" class="button secondary">退出</button>
+  </div>
+  <small id="cloud-last-sync" hidden>上次更新 <time></time></small>
+  <p id="cloud-status" role="status" aria-live="polite" hidden></p>
+  </div>
+</section>
+<header class="topbar" hidden>
+  <a class="brand" href="./" aria-label="听歌档案首页"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>听歌档案<span class="brand-sub">Last.fm</span></a>
+  <div class="recent-track" id="recent-track" title="上次同步前 30 天播放最多" hidden>
+    <span id="recent-track-artist"></span>
+    <span class="recent-track-divider" aria-hidden="true">·</span>
+    <span id="recent-track-name"></span>
+  </div>
+</header>
+<main hidden>
+  <section class="welcome-panel" id="welcome-panel" aria-labelledby="welcome-title">
+    <div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <h1 id="welcome-title">打开你的听歌档案</h1>
+    <p>载入已保存的项目，继续查看与更新。</p>
+    <button class="button" id="welcome-load">载入项目</button>
+  </section>
+  <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+  <section class="workspace" id="workspace" hidden>
+    <div class="dashboard-grid">
+    <div class="dashboard-filters">
+    <section class="project-bar" aria-label="当前项目">
+      <div class="project-info">
+        <div class="project-identity"><span class="file-name" id="file-name"></span></div>
+        <p id="project-file-status" class="project-file-status"></p>
+        <span id="lastfm-last-sync"></span>
+      </div>
+      <div class="project-update">
+        <button class="button secondary small" id="load-project">载入项目</button>
+        <button class="button secondary small" id="save-project" disabled>保存项目</button>
+        <button class="button small" id="update-records">更新记录</button>
+        <button class="button secondary small" id="open-raw-records">数据处理</button>
+      </div>
+      <div class="project-status-actions">
+        <span class="pending-review-count" id="pending-review-count" role="status" hidden></span>
+        <button class="text-button" id="inline-stop" hidden>停止</button>
+      </div>
+      <div class="project-sync" id="project-sync" hidden><progress id="lastfm-progress" max="1" value="0" hidden></progress><span id="project-sync-status" role="status" aria-live="polite"></span></div>
+    </section>
+<section class="filter-panel" aria-label="统计范围">
+      <div class="field preset-field"><label for="preset">统计时段 · 北京时间</label><select id="preset"><option value="all">全部历史</option></select></div>
+      <div class="field"><label for="from-date">开始日期</label><input type="date" id="from-date"></div>
+      <div class="field"><label for="to-date">结束日期</label><input type="date" id="to-date"></div>
+
+    </section>
+    </div>
+    <div class="dashboard-overview">
+<div class="section-heading overview-heading"><h2>这段时间，你的音乐</h2><span id="range-label"></span></div><section class="metrics" aria-label="收听概览">
+<article class="metric"><p>听歌记录</p><strong id="metric-plays">0</strong><small>次播放</small></article>
+<article class="metric accent"><p>听歌时长</p><strong id="metric-minutes">0</strong><small>分钟</small></article>
+<article class="metric"><p>听歌天数</p><strong id="metric-days">0</strong><small>天</small></article>
+<article class="metric"><p>艺术家</p><strong id="metric-artists">0</strong><small>位艺术家</small></article>
+<article class="metric"><p>专辑</p><strong id="metric-albums">0</strong><small>张已记录专辑</small></article>
+<article class="metric"><p>曲目</p><strong id="metric-tracks">0</strong><small>首曲目</small></article></section>
+    </div>
+      <nav class="section-nav" aria-label="统计栏目">
+        <button type="button" data-section="trajectory" aria-expanded="true" aria-controls="trajectory-panel">听歌轨迹</button>
+        <button type="button" data-section="ranking" aria-expanded="false" aria-controls="ranking-panel">听歌排行</button>
+        <button type="button" data-section="discoveries" aria-expanded="false" aria-controls="discovery-panel">首次收听</button>
+        <button type="button" data-section="returns" aria-expanded="false" aria-controls="discovery-panel">再次收听</button>
+        <button type="button" data-section="peaks" aria-expanded="false" aria-controls="discovery-panel">反复收听</button>
+      </nav>
+    </div>
+<section class="period-panel" id="trajectory-panel" aria-label="听歌轨迹">
+<div class="section-heading"><h2>听歌轨迹</h2><button class="button secondary small" id="export-periods">导出各期 Top 10</button></div>
+<div class="period-controls"><div class="field"><label for="period-width">滚动窗口</label><select id="period-width"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select></div><div class="field"><label for="period-kind">曲线与窗口排行</label><select id="period-kind"><option value="artists">艺术家</option><option value="albums">专辑</option><option value="tracks">曲目</option></select></div></div>
+<div id="period-chart"></div><div id="period-legend"></div>
+<div class="period-timeline"><button class="text-button" id="period-back">前一期</button><input type="range" id="period-slider" min="0" max="0" value="0" aria-label="滚动窗口结束时间"><button class="text-button" id="period-forward">后一期</button></div>
+<div class="period-current"><div><h3 id="period-window-label"></h3><p id="period-window-note"></p></div></div>
+<div class="ranking-grid">
+  <div class="table-scroll"><table><thead><tr><th>#</th><th>名称 / 艺术家</th><th class="numeric">听歌记录</th></tr></thead><tbody id="period-top"></tbody></table></div>
+  <div class="table-scroll ranking-second" hidden><table><thead><tr><th>#</th><th>名称 / 艺术家</th><th class="numeric">听歌记录</th></tr></thead><tbody id="period-top-second"></tbody></table></div>
+</div>
+<div class="pagination"><span id="period-rank-count"></span>
+  <form class="section-pager" id="period-page-form" aria-label="听歌轨迹翻页" novalidate>
+    <button class="text-button" id="period-rank-prev" type="button">上一页</button>
+    <label><input id="period-page-input" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="当前页，输入后按回车跳转"><span id="period-page-total">/ 1</span></label>
+    <button class="text-button" id="period-rank-next" type="button">下一页</button>
+  </form>
+</div></section>
+    <section class="ranking-panel" id="ranking-panel" aria-label="听歌排行" hidden>
+      <div class="ranking-header">
+        <div class="tabs" role="tablist" aria-label="排行类型">
+          <button type="button" role="tab" aria-selected="true" data-tab="tracks">曲目</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="artists">艺术家</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="albums">专辑</button>
+        </div>
+        <input type="search" id="search" aria-label="搜索排行" placeholder="搜索曲名、艺术家或专辑">
+      </div>
+      <p class="table-note" id="table-note"></p>
+      <div class="ranking-grid"><div class="table-scroll"><table><thead id="ranking-head"></thead><tbody id="ranking-body"></tbody></table></div><div class="table-scroll ranking-second"><table><thead id="ranking-head-second"></thead><tbody id="ranking-body-second"></tbody></table></div></div>
+      <div class="pagination"><span id="result-count"></span>
+        <form class="section-pager" id="ranking-page-form" aria-label="听歌排行翻页" novalidate>
+          <button class="text-button" id="previous" type="button">上一页</button>
+          <label><input id="ranking-page-input" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="当前页，输入后按回车跳转"><span id="ranking-page-total">/ 1</span></label>
+          <button class="text-button" id="next" type="button">下一页</button>
+        </form>
+      </div>
+      <div id="ranking-tracks-popover" class="ranking-tracks-popover" popover="auto" aria-labelledby="ranking-tracks-title">
+        <div class="ranking-tracks-heading">
+          <h3 id="ranking-tracks-title"></h3>
+          <button type="button" class="icon-button" id="close-ranking-tracks" aria-label="关闭曲目明细">×</button>
+        </div>
+        <ul id="ranking-tracks-list" tabindex="0" aria-label="曲目明细"></ul>
+      </div>
+    </section>
+    <section class="ranking-panel" id="discovery-panel" aria-label="首次收听" hidden>
+      <div class="ranking-header">
+        <div class="tabs" role="tablist" aria-label="统计类型">
+          <button type="button" role="tab" aria-selected="true" data-discovery-kind="tracks">曲目</button>
+          <button type="button" role="tab" aria-selected="false" data-discovery-kind="artists">艺术家</button>
+          <button type="button" role="tab" aria-selected="false" data-discovery-kind="albums">专辑</button>
+        </div>
+        <input type="search" id="discovery-search" placeholder="搜索名称或艺术家" aria-label="搜索收听时期">
+      </div>
+<p class="table-note" id="discovery-description"></p>
+<div class="ranking-grid"><div class="table-scroll"><table class="discovery-table"><thead id="discovery-head"></thead><tbody id="discovery-body"></tbody></table></div><div class="table-scroll ranking-second"><table class="discovery-table"><thead id="discovery-head-second"></thead><tbody id="discovery-body-second"></tbody></table></div></div>
+<div class="pagination"><span id="discovery-count"></span>
+  <form class="section-pager" id="discovery-page-form" aria-label="收听时期翻页" novalidate>
+    <button class="text-button" id="discovery-prev" type="button">上一页</button>
+    <label><input id="discovery-page-input" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="当前页，输入后按回车跳转"><span id="discovery-page-total">/ 1</span></label>
+    <button class="text-button" id="discovery-next" type="button">下一页</button>
+  </form>
+</div></section>
+  </section>
+</main>
+
+<dialog id="raw-records-dialog" aria-labelledby="raw-records-title">
+  <div class="dialog-heading">
+    <h2 id="raw-records-title">数据处理</h2>
+    <button class="icon-button" id="close-raw-records" aria-label="关闭">×</button>
+  </div>
+  <div class="dialog-body">
+    <p class="connection-note raw-search-note">同一栏用 | 分隔多个值，匹配任一个即可。</p>
+    <div class="raw-fields">
+      <label>曲名<input id="raw-track" type="search"></label>
+      <label>艺术家<input id="raw-artist" type="search"></label>
+      <label>专辑<input id="raw-album" type="search"></label>
+      <label class="raw-check"><input id="raw-exact" type="checkbox" checked> 精确匹配</label>
+    </div>
+    <div class="raw-secondary-fields">
+    <div class="raw-date-fields">
+      <label>开始日期<input id="raw-from" type="date"></label>
+      <label>结束日期<input id="raw-to" type="date"></label>
+    </div>
+    <div class="raw-status-fields">
+      <label>记录状况<select id="raw-condition">
+        <option value="">不限</option>
+        <option value="same-title">署名不同</option>
+        <option value="same-title-albums">专辑不同</option>
+        <option value="missing-fields">缺少字段</option>
+        <option value="duplicates">重复记录</option>
+        <option value="missing-duration">缺少曲长</option>
+        <option value="short">间隔过短</option>
+      </select></label>
+      <label class="raw-check"><input id="raw-edited" type="checkbox"> 已更正</label>
+      <label class="raw-check"><input id="raw-deleted" type="checkbox"> 已删除</label>
+      <div class="raw-context-actions">
+        <button class="button secondary small" id="open-local-folder" type="button" hidden>读取曲长</button>
+        <label class="raw-check" id="raw-confirmed-label" hidden><input id="raw-show-confirmed" type="checkbox"> 已确认</label>
+        <button class="button secondary small" id="open-interval-review" type="button" hidden>确认播放时长</button>
+      </div>
+    </div>
+    </div>
+    <div class="table-scroll"><table class="raw-table" id="raw-table"><thead><tr><th scope="col"><input id="raw-select-page" type="checkbox" aria-label="选择本页全部记录"></th><th scope="col">播放时间（北京时间）</th><th scope="col">曲名</th><th scope="col">艺术家</th><th scope="col">专辑</th><th scope="col" id="raw-action-heading">操作</th></tr></thead><tbody id="raw-body"></tbody></table></div>
+    <div class="pagination"><span id="raw-count"></span><div class="raw-selection-actions" id="raw-selection-actions"><button class="button secondary small" id="raw-delete-selected" disabled>删除选中（0）</button><button class="text-button" id="raw-clear-selection" disabled>取消选择</button><button class="text-button" id="raw-delete-filtered" type="button">删除筛选结果</button></div><div><button class="text-button" id="raw-prev">上一页</button><button class="text-button" id="raw-next">下一页</button></div></div>
+    <form id="raw-edit-form" class="raw-editor">
+      <label>修改范围<select id="raw-edit-scope"><option value="selected">仅修改勾选</option><option value="all">全部筛选结果</option></select></label>
+      <label>更改字段<select id="raw-field"><option value="album">专辑</option><option value="artist">艺术家</option><option value="track">曲名</option></select></label>
+      <label>更改方式<select id="raw-operation"><option value="replace">统一改为</option><option value="restore">恢复原值</option></select></label>
+      <label id="raw-value-label">新值<input id="raw-value" type="text" autocomplete="off"></label>
+      <button class="button secondary small" id="raw-preview" type="submit">预览修改</button>
+      <button class="button small" id="raw-apply" type="button" disabled>应用修改</button>
+    </form>
+    <p id="raw-status" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
+<dialog id="sync-dialog" aria-labelledby="sync-title">
+  <div class="dialog-heading"><div><p class="dialog-eyebrow">LAST.FM</p><h2 id="sync-title">更新收听记录</h2></div><button class="icon-button" id="close-sync" aria-label="关闭更新窗口">×</button></div>
+  <div class="dialog-body">
+    <p class="sync-intro" id="sync-account">读取新增记录，保留已有曲长和确认结果。</p>
+    <details id="connection-settings" class="connection-settings"><summary>连接设置</summary>
+      <div class="lastfm-fields">
+        <div class="field"><label for="lastfm-user">Last.fm 用户名</label><input id="lastfm-user" autocomplete="off" placeholder="例如 Sydu"></div>
+        <div class="field"><label for="lastfm-key">API Key</label><input id="lastfm-key" type="password" autocomplete="off" spellcheck="false" placeholder="32 位 API Key"></div>
+        <div class="field"><label for="lastfm-mode">同步范围</label><select id="lastfm-mode"><option value="auto">增量更新</option><option value="all">全部历史（核对并补齐）</option></select></div>
+      </div>
+      <div class="connection-secondary"><label><input type="checkbox" id="lastfm-remember">在此浏览器记住 API Key</label><button class="text-button" id="lastfm-restart">清除暂存进度</button></div>
+      <p class="connection-note">API Key 仅在本机连接 Last.fm 时使用，不写入项目；无需 Shared Secret。</p>
+    </details>
+    <p id="lastfm-status" role="status" aria-live="polite">增量更新会回查最近 7 天并核对重叠记录。</p>
+    <div class="sync-actions"><button class="button" id="lastfm-sync">开始更新</button><button class="button secondary" id="lastfm-stop" hidden>停止更新</button></div>
+  </div>
+</dialog>
+
+<input type="file" id="project-input" accept=".json,application/json" hidden>
+<dialog id="local-folder-dialog" aria-labelledby="local-folder-title">
+  <div class="dialog-heading"><h2 id="local-folder-title">读取本地音乐目录</h2><button class="icon-button" id="close-local-folder" aria-label="关闭">×</button></div>
+  <div class="dialog-body" id="local-folder-body"></div>
+</dialog>
+<dialog id="manual-dialog" aria-labelledby="manual-title">
+  <form id="manual-form"><div class="dialog-heading"><h2 id="manual-title">填写曲目时长</h2><button class="icon-button" type="button" id="close-manual" aria-label="关闭">×</button></div><div class="dialog-body"><p id="manual-track" class="manual-track"></p><label for="manual-album">专辑版本</label><select id="manual-album"></select><label for="manual-seconds">时长（mm:ss 或秒数）</label><input id="manual-seconds" required placeholder="例如 4:30 或 270" autocomplete="off"><p id="manual-error" class="form-error" role="alert"></p><button class="button" type="submit">保存时长</button></div></form>
+</dialog>
+<dialog id="review-dialog" aria-labelledby="review-title"><div class="dialog-heading"><h2 id="review-title">特殊播放确认</h2><button class="icon-button" id="close-review" aria-label="关闭">×</button></div><div class="dialog-body"><p id="review-note"></p><input type="search" id="review-search" placeholder="搜索曲名、艺术家" aria-label="搜索待确认记录"><div id="review-list"></div><div class="pagination"><span id="review-page"></span><div><button class="text-button" id="review-prev">上一页</button><button class="text-button" id="review-next">下一页</button></div></div><p id="review-message" role="status" aria-live="polite"></p></div></dialog>
+</body></html>
+
