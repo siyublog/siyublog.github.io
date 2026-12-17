@@ -3,6 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html { background:var(--preview-surface,#fff); color-scheme:light; }
+html[data-user-color-scheme="dark"] { background:var(--preview-surface,#252d38); color-scheme:dark; }
+</style>
+<script>
+(() => {
+  const root = document.documentElement;
+  let host = null;
+  try {
+    if (window.parent !== window) host = window.parent.document.documentElement;
+  } catch { /* A standalone page can use its saved or system theme. */ }
+
+  let scheme = host?.dataset.userColorScheme;
+  if (scheme !== "dark" && scheme !== "light") {
+    try { scheme = localStorage.getItem("Fluid_Color_Scheme"); } catch {}
+  }
+  if (scheme !== "dark" && scheme !== "light") {
+    scheme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  root.dataset.userColorScheme = scheme;
+
+  if (host) {
+    const colors = window.parent.getComputedStyle(host);
+    for (const [target, source] of Object.entries({
+      "--preview-surface":"--board-bg-color",
+      "--preview-ink":"--post-text-color",
+      "--preview-line":"--line-color",
+      "--preview-accent":"--link-hover-color",
+      "--preview-soft":"--link-hover-bg-color"
+    })) {
+      const value = colors.getPropertyValue(source).trim();
+      if (value && CSS.supports("color", value)) root.style.setProperty(target, value);
+    }
+  }
+})();
+</script>
 <meta name="theme-color" content="#17191e">
 <title>Last.fm Scrobble Manager</title>
 <meta name="description" content="整理 Last.fm 播放明细，查看任意时段的艺术家、专辑和曲目排行，补充时长并估算收听分钟数。">
