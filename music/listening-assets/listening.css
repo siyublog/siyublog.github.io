@@ -206,3 +206,5 @@
   .listening .listen-period-fields input[type="date"] { display:block; appearance:none; -webkit-appearance:none; min-width:0; max-width:100%; padding:.4rem .3rem; font-size:14px; }
   .listening .listen-period-fields input[type="date"]::-webkit-date-and-time-value { min-height:1.2em; text-align:left; }
 }
+
+.listening .listen-snapshot-divider { border-bottom:1px solid var(--listen-line); height:0; margin:0; padding:0; }

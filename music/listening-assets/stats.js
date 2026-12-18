@@ -87,13 +87,13 @@ function render() {
   ];
   root.innerHTML = `
     <section class="listen-overview">
-      <header class="listen-bar listen-header">
+      ${F.snapshot ? `<div class="listen-snapshot-divider" aria-hidden="true"></div>` : `<header class="listen-bar listen-header">
         <h2>概览</h2>
         <div class="listen-header-meta">
           <span class="listen-muted" data-through>统计截至 ${dataThrough || "—"}</span>
           <a class="listen-manage-link" data-open-manager href="${safe(root.dataset.managerUrl || "/music/manage/")}">管理</a>
         </div>
-      </header>
+      </header>`}
       ${F.snapshot ? "" : `<form id="listen-custom" class="listen-period-fields">
         <label>统计时段 <select id="listen-period">${options(periods,state.period)}</select></label>
         <label>开始日期 <input type="date" name="from" value="${settings.from}" required></label>

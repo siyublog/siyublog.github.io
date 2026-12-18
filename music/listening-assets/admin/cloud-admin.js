@@ -19,6 +19,8 @@
   let savedArchive = null;
   let publishedRevision = null;
   let publication = null;
+  let needsPublish = false;
+  let publishError = "";
   document.body.classList.add("preview-manager");
   $("close-raw-records").hidden = true;
   raw.showModal = () => raw.show();
@@ -40,6 +42,7 @@
     const details = [`数据版本：${revision}`, `已加载 ${state.records.length.toLocaleString("zh-CN")} 条记录`];
     if (publishedRevision > 0) details.push(`公开数据版本：${publishedRevision}`);
     if (publication !== null) details.push(`发布编号：${publication}`);
+    if (publishError) details.push(publishError);
     status.title = details.join("\n");
   }
   async function readPublicationState(client) {
@@ -68,8 +71,8 @@
   }
   function controls() {
     $("cloud-update").disabled = busy || uncertain || !backend || dirty();
-    $("cloud-save").disabled = busy || uncertain || !dirty();
-    $("cloud-publish").disabled = busy || uncertain || !backend || dirty();
+    $("cloud-save").disabled = busy || uncertain || !backend || (!dirty() && publishedRevision === revision && !needsPublish);
+    $("cloud-backup").disabled = busy;
     $("cloud-export").disabled = busy;
     $("cloud-signout").disabled = busy;
     $("cloud-login").querySelector("button").disabled = busy;
@@ -131,31 +134,44 @@
     });
   };
   $("cloud-save").onclick = () => task(async () => {
-    const archive = ProjectFiles.snapshot();
+    if (dirty()) {
+      const archive = ProjectFiles.snapshot();
+      try {
+        const result = await backend.save(archive, revision);
+        const fetched = await backend.read(result.revision);
+        if (fetched?.revision !== result.revision ||
+            JSON.stringify(canonical(fetched.archive)) !== JSON.stringify(canonical(archive))) {
+          throw new Error("保存后核对失败。");
+        }
+        revision = fetched.revision;
+        savedArchive = fetched.archive;
+        baseline = fingerprint(archive);
+        needsPublish = true;
+        ListeningPreviewSync.saved(fetched);
+      } catch (error) {
+        uncertain = true;
+        throw new Error(error.message + " 请先备份当前项目，再重新登录读取最新版本。");
+      }
+    }
+    needsPublish = true;
+    publishError = "";
+    status.textContent = "已保存，正在发布……";
     try {
-      const result = await backend.save(archive, revision);
-      const fetched = await backend.read(result.revision);
-      if (fetched?.revision !== result.revision || JSON.stringify(canonical(fetched.archive)) !== JSON.stringify(canonical(archive))) throw new Error("保存后核对失败，请导出当前项目，再退出并重新登录核对云端版本。");
-      revision = fetched.revision;
-      savedArchive = fetched.archive;
-      baseline = fingerprint(archive);
-      ListeningPreviewSync.saved(fetched);
-      status.textContent = "已保存，待发布";
+      const data = ListeningPublicData.create(savedArchive,revision);
+      const result = await backend.publish(data,revision);
+      const fetched = await backend.readPublic();
+      if (fetched?.revision !== revision ||
+          JSON.stringify(canonical(fetched)) !== JSON.stringify(canonical(data))) {
+        throw new Error("发布结果尚未核对。");
+      }
+      publishedRevision = revision;
+      publication = result.publication;
+      needsPublish = false;
+      savedStatus();
     } catch (error) {
-      uncertain = true;
-      throw new Error(error.message + " 请先导出当前项目，再重新登录读取最新版本。");
+      publishError = error.message + " 再次点击保存可重试发布。";
+      status.textContent = "已保存，待发布";
     }
-  });
-  $("cloud-publish").onclick = () => task(async () => {
-    const data = ListeningPublicData.create(savedArchive,revision);
-    const result = await backend.publish(data,revision);
-    const fetched = await backend.readPublic();
-    if (fetched?.revision !== revision || JSON.stringify(canonical(fetched)) !== JSON.stringify(canonical(data))) {
-      throw new Error("发布结果尚未核对，请稍后重新读取公开统计。");
-    }
-    publishedRevision = revision;
-    publication = result.publication;
-    savedStatus();
   });
   $("cloud-update").title = "从 Last.fm 更新，成功后自动发布";
   $("cloud-update").onclick = () => task(async () => {
@@ -200,12 +216,14 @@
       loading = true;
       try {
         if (!entry?.archive || !await ProjectFiles.load({text:async () => JSON.stringify(entry.archive)})) {
-          throw new Error("更新已完成，但页面未重新载入，请导出当前项目后重新登录。");
+          throw new Error("更新已完成，但页面未重新载入，请备份当前项目后重新登录。");
         }
         revision = entry.revision;
         savedArchive = entry.archive;
         baseline = fingerprint(ProjectFiles.snapshot());
         await readPublicationState(backend);
+        needsPublish = false;
+        publishError = "";
         ListeningPreviewSync.saved(entry);
         $("open-raw-records").click();
         savedStatus();
@@ -222,48 +240,18 @@
     link.click();
     setTimeout(() => URL.revokeObjectURL(url),1000);
   }
-  const exportDialog = $("cloud-export-dialog");
-  const exportMode = $("cloud-export-mode");
-  const exportYear = $("cloud-export-year");
-  const exportError = $("cloud-export-error");
-  function exportFields() {
-    const snapshot = exportMode.value === "snapshot";
-    $("cloud-export-year-label").hidden = !snapshot;
-    $("cloud-export-range").hidden = !snapshot || !exportYear.value;
-    $("cloud-export-range").textContent = exportYear.value + "-01-01 — " + exportYear.value + "-12-31";
-    exportError.hidden = true;
-    $("cloud-export-submit").disabled = snapshot && !exportYear.value;
-    if (snapshot && !exportYear.value) {
-      exportError.textContent = "档案中没有已经结束且有播放记录的年份。";
-      exportError.hidden = false;
-    }
-  }
-  $("cloud-export").onclick = () => {
-    exportMode.value = "archive";
-    exportYear.replaceChildren(...ListeningSnapshot.years(savedArchive).map(year => {
-      const option = document.createElement("option");
-      option.value = String(year);
-      option.textContent = String(year);
-      return option;
-    }));
-    exportFields();
-    exportDialog.showModal();
+  $("cloud-backup").onclick = () => {
+    downloadJson(ProjectFiles.snapshot(),`listening-archive-cloud-${revision}-draft.json`);
   };
-  exportMode.addEventListener("change",exportFields);
-  exportYear.addEventListener("change",exportFields);
-  $("cloud-export-close").onclick = () => exportDialog.close();
-  $("cloud-export-form").onsubmit = event => {
-    event.preventDefault();
+  $("cloud-export").onclick = () => {
     try {
-      if (exportMode.value === "snapshot") {
-        if (dirty() || uncertain) throw new Error("请先保存修改，再导出年度快照。");
-        const snapshot = ListeningSnapshot.create(savedArchive,revision,exportYear.value);
-        downloadJson(snapshot,snapshot.year+".json");
-      } else downloadJson(ProjectFiles.snapshot(),`listening-archive-cloud-${revision}-draft.json`);
-      exportDialog.close();
+      if (dirty() || uncertain) throw new Error("请先保存修改，再导出统计快照。");
+      const snapshot = ListeningSnapshot.createRange(savedArchive,revision,$("raw-from").value,$("raw-to").value);
+      downloadJson(snapshot,ListeningSnapshot.identifier(snapshot)+".json");
     } catch (error) {
-      exportError.textContent = error.message;
-      exportError.hidden = false;
+      status.hidden = false;
+      status.textContent = error.message;
+      height();
     }
   };
   $("cloud-signout").onclick = () => {
