@@ -1,9 +1,9 @@
 "use strict";
 
-const root = document.querySelector("#listening-app");
+(() => {
+function mount(root,F) {
 const C = ListeningCore;
 const P = PeriodCore;
-const F = ListeningFixture;
 const number = new Intl.NumberFormat("zh-CN");
 const overviewNumber = new Intl.NumberFormat("zh-CN",{useGrouping:false});
 const dayOf = C.dayFormatter(F.timeZone);
@@ -52,6 +52,7 @@ function historyBounds(records) {
 }
 
 function range(bounds) {
+  if (F.snapshot) return {from:F.snapshot.from,to:F.snapshot.to};
   if (state.period === "custom") return { from:state.from,to:state.to };
   if (state.period === "all") return bounds || {from:F.today,to:F.today};
   if (state.period.startsWith("d")) {
@@ -64,7 +65,7 @@ function range(bounds) {
 function compute() {
   if (F.daily) {
     const settings = {...range(F.daily.bounds),timeZone:F.timeZone};
-    return {settings,report:F.daily.aggregate(settings),dataThrough:F.daily.bounds?.to};
+    return {settings,report:F.daily.aggregate(settings),dataThrough:F.snapshot?.to || F.daily.bounds?.to};
   }
   const saved = F.read().current;
   const deleted = new Set(saved.deletedPlays);
@@ -90,15 +91,15 @@ function render() {
         <h2>概览</h2>
         <div class="listen-header-meta">
           <span class="listen-muted" data-through>统计截至 ${dataThrough || "—"}</span>
-          <a class="listen-manage-link" data-open-manager href="/music/manage/">管理</a>
+          <a class="listen-manage-link" data-open-manager href="${safe(root.dataset.managerUrl || "/music/manage/")}">管理</a>
         </div>
       </header>
-      <form id="listen-custom" class="listen-period-fields">
+      ${F.snapshot ? "" : `<form id="listen-custom" class="listen-period-fields">
         <label>统计时段 <select id="listen-period">${options(periods,state.period)}</select></label>
         <label>开始日期 <input type="date" name="from" value="${settings.from}" required></label>
         <label>结束日期 <input type="date" name="to" value="${settings.to}" required></label>
         <p class="listen-period-status listen-muted" data-date-status role="status" hidden></p>
-      </form>
+      </form>`}
       <div class="listen-metrics">${metrics.map(([label,value]) =>
       label === "听歌时长" ?
         `<button id="listen-duration-unit" class="listen-duration-unit" type="button" aria-label="听歌时长 ${value}，切换为${durationInHours()?"分钟":"小时"}">
@@ -309,6 +310,12 @@ root.addEventListener("submit",event => {
   event.preventDefault();
   applyDates(event.target);
 });
-window.addEventListener("storage",event=>{ if (event.key===F.storageKey) render(); });
-window.addEventListener("listening-fixture-change",render);
+if (!F.snapshot) {
+  window.addEventListener("storage",event=>{ if (event.key===F.storageKey) render(); });
+  root.addEventListener("listening-fixture-change",render);
+}
 render();
+
+}
+globalThis.ListeningStats = {mount};
+})();

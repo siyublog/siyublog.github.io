@@ -43,7 +43,7 @@ html[data-user-color-scheme="dark"] { background:var(--preview-surface,#252d38);
 <title>Last.fm Scrobble Manager</title>
 <meta name="description" content="整理 Last.fm 播放明细，查看任意时段的艺术家、专辑和曲目排行，补充时长并估算收听分钟数。">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="preview-admin.css?v=record-status-v2">
+<link rel="stylesheet" href="preview-admin.css?v=year-snapshot">
 <script src="../core.js" defer></script>
 
 <script src="period-core.js" defer></script>
@@ -57,8 +57,9 @@ html[data-user-color-scheme="dark"] { background:var(--preview-surface,#252d38);
 <script src="../public-config.js" defer></script>
 <script src="backend.js" defer></script>
 <script src="../public-data.js" defer></script>
+<script src="../snapshot.js" defer></script>
 <script src="../preview-sync.js" defer></script>
-<script src="cloud-admin.js?v=manager-exit" defer></script>
+<script src="cloud-admin.js?v=year-snapshot" defer></script>
 </head>
 <body class="preview-manager">
 <section id="cloud-access" style="padding:1rem">
@@ -283,5 +284,18 @@ html[data-user-color-scheme="dark"] { background:var(--preview-surface,#252d38);
   <form id="manual-form"><div class="dialog-heading"><h2 id="manual-title">填写曲目时长</h2><button class="icon-button" type="button" id="close-manual" aria-label="关闭">×</button></div><div class="dialog-body"><p id="manual-track" class="manual-track"></p><label for="manual-album">专辑版本</label><select id="manual-album"></select><label for="manual-seconds">时长（mm:ss 或秒数）</label><input id="manual-seconds" required placeholder="例如 4:30 或 270" autocomplete="off"><p id="manual-error" class="form-error" role="alert"></p><button class="button" type="submit">保存时长</button></div></form>
 </dialog>
 <dialog id="review-dialog" aria-labelledby="review-title"><div class="dialog-heading"><h2 id="review-title">特殊播放确认</h2><button class="icon-button" id="close-review" aria-label="关闭">×</button></div><div class="dialog-body"><p id="review-note"></p><input type="search" id="review-search" placeholder="搜索曲名、艺术家" aria-label="搜索待确认记录"><div id="review-list"></div><div class="pagination"><span id="review-page"></span><div><button class="text-button" id="review-prev">上一页</button><button class="text-button" id="review-next">下一页</button></div></div><p id="review-message" role="status" aria-live="polite"></p></div></dialog>
+<dialog id="cloud-export-dialog" aria-labelledby="cloud-export-title">
+  <div class="dialog-heading">
+    <h2 id="cloud-export-title">导出</h2>
+    <button class="icon-button" id="cloud-export-close" type="button" aria-label="关闭导出">×</button>
+  </div>
+  <form id="cloud-export-form" class="dialog-body">
+    <label>导出内容<select id="cloud-export-mode"><option value="archive">完整档案</option><option value="snapshot">年度快照</option></select></label>
+    <label id="cloud-export-year-label" hidden>年份<select id="cloud-export-year"></select></label>
+    <p id="cloud-export-range" class="local-note" hidden></p>
+    <p id="cloud-export-error" class="form-error" role="alert" hidden></p>
+    <button type="submit" class="button" id="cloud-export-submit">导出</button>
+  </form>
+</dialog>
 </body></html>
 

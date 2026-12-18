@@ -214,13 +214,57 @@
     }
     status.textContent = phase === "running" ? "云端仍在更新。页面已结束等待，关闭页面不会停止后台任务，请稍后重新登录查看。" : "GitHub 已接受请求，但更新程序尚未开始。请在 Actions 查看排队状态，两分钟后可重试触发。";
   });
-  $("cloud-export").onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(ProjectFiles.snapshot())],{type:"application/json"}));
+  function downloadJson(value, filename) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value)],{type:"application/json"}));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `listening-archive-cloud-${revision}-draft.json`;
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+  const exportDialog = $("cloud-export-dialog");
+  const exportMode = $("cloud-export-mode");
+  const exportYear = $("cloud-export-year");
+  const exportError = $("cloud-export-error");
+  function exportFields() {
+    const snapshot = exportMode.value === "snapshot";
+    $("cloud-export-year-label").hidden = !snapshot;
+    $("cloud-export-range").hidden = !snapshot || !exportYear.value;
+    $("cloud-export-range").textContent = exportYear.value + "-01-01 — " + exportYear.value + "-12-31";
+    exportError.hidden = true;
+    $("cloud-export-submit").disabled = snapshot && !exportYear.value;
+    if (snapshot && !exportYear.value) {
+      exportError.textContent = "档案中没有已经结束且有播放记录的年份。";
+      exportError.hidden = false;
+    }
+  }
+  $("cloud-export").onclick = () => {
+    exportMode.value = "archive";
+    exportYear.replaceChildren(...ListeningSnapshot.years(savedArchive).map(year => {
+      const option = document.createElement("option");
+      option.value = String(year);
+      option.textContent = String(year);
+      return option;
+    }));
+    exportFields();
+    exportDialog.showModal();
+  };
+  exportMode.addEventListener("change",exportFields);
+  exportYear.addEventListener("change",exportFields);
+  $("cloud-export-close").onclick = () => exportDialog.close();
+  $("cloud-export-form").onsubmit = event => {
+    event.preventDefault();
+    try {
+      if (exportMode.value === "snapshot") {
+        if (dirty() || uncertain) throw new Error("请先保存修改，再导出年度快照。");
+        const snapshot = ListeningSnapshot.create(savedArchive,revision,exportYear.value);
+        downloadJson(snapshot,snapshot.year+".json");
+      } else downloadJson(ProjectFiles.snapshot(),`listening-archive-cloud-${revision}-draft.json`);
+      exportDialog.close();
+    } catch (error) {
+      exportError.textContent = error.message;
+      exportError.hidden = false;
+    }
   };
   $("cloud-signout").onclick = () => {
     if (dirty() && !confirm("有尚未保存的修改。确定退出并放弃这些修改吗？")) return;

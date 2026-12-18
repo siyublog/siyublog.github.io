@@ -123,3 +123,10 @@ html:has(.preview-manager), body.preview-manager { overflow:visible; overscroll-
   .preview-manager .raw-status-fields .raw-check { gap:2px; }
   .preview-manager #raw-records-dialog .raw-context-actions .button { padding-inline:6px; }
 }
+
+.preview-manager #cloud-export-dialog { width:min(420px,calc(100% - 24px)); height:auto; max-height:calc(100dvh - 24px); }
+#cloud-export-form { display:grid; gap:12px; }
+#cloud-export-form label { display:grid; gap:5px; }
+#cloud-export-form select { width:100%; }
+#cloud-export-form [hidden] { display:none; }
+#cloud-export-form p { margin:0; }
