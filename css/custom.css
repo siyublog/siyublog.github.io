@@ -1,0 +1,69 @@
+/* Keep manual line breaks and repeated spaces in banner text. */
+#subtitle {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.music-table {
+    width: 100% !important;
+}
+
+.music-table table {
+    display: table !important;
+    width: 100% !important;
+    table-layout: auto !important;
+}
+
+.music-table thead {
+    display: none !important;
+}
+
+.music-table td {
+    vertical-align: middle !important;
+}
+
+.music-table td:first-child {
+    width: 100%;
+}
+
+.music-table td:last-child {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+}
+
+/* Listening Statistics */
+
+.music-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.music-stats .stat-value {
+    font-size: 1.2em;
+    font-weight: 700;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.music-stats .stat-label {
+    font-size: 0.9em;
+    opacity: 0.65;
+    margin-top: 4px;
+}
+
+@media (max-width: 576px) {
+    .music-stats {
+        gap: 8px;
+    }
+
+    .music-stats .stat-value {
+        font-size: 1.4em;
+    }
+
+    .music-stats .stat-label {
+        font-size: 0.8em;
+    }
+}
